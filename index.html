@@ -1,0 +1,219 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAJA MANIS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f2;color:#252b25;font-family:Arial,sans-serif}
+header{background:#176b43;color:white;padding:22px 17px;border-radius:0 0 20px 20px}
+header h1{margin:0;font-size:25px}
+header p{margin:7px 0 0;font-size:13px}
+main{padding:15px;max-width:700px;margin:auto}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card,.panel{background:white;padding:15px;border-radius:13px;margin-bottom:12px;box-shadow:0 2px 7px #0000000c}
+.card small{color:#777}
+.card strong{display:block;font-size:19px;margin-top:8px;color:#176b43}
+nav{display:flex;gap:7px;overflow:auto;margin:15px 0}
+nav button{white-space:nowrap}
+button{border:0;background:#176b43;color:white;padding:11px 14px;border-radius:9px;font-weight:bold}
+button.secondary{background:#e6eee8;color:#176b43}
+button.danger{background:#b63e3e}
+input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:6px 0 12px;font-size:15px;background:white}
+label{font-size:13px;color:#555}
+h2{font-size:18px;margin:5px 0 14px}
+h3{font-size:16px}
+.item{border-bottom:1px solid #eee;padding:12px 0}
+.item:last-child{border:0}
+.muted{color:#777;font-size:13px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.actions button{font-size:12px;padding:9px}
+.hidden{display:none}
+table{width:100%;font-size:13px;border-collapse:collapse}
+td,th{padding:9px 5px;border-bottom:1px solid #eee;text-align:left}
+</style>
+</head>
+<body>
+<header>
+<h1>👑 RAJA MANIS</h1>
+<p>Sistem Catatan Usaha Grosir Gula Pasir</p>
+</header>
+<main>
+<div class="cards">
+<div class="card"><small>Total Piutang</small><strong id="totalDebt">Rp0</strong></div>
+<div class="card"><small>Pembayaran Hari Ini</small><strong id="todayPay">Rp0</strong></div>
+<div class="card"><small>Stok Gula</small><strong id="stockView">0 kg</strong></div>
+<div class="card"><small>Belum Bayar Hari Ini</small><strong id="unpaid">0 orang</strong></div>
+</div>
+<nav>
+<button onclick="show('customers')">Pelanggan</button>
+<button class="secondary" onclick="show('stock')">Stok</button>
+<button class="secondary" onclick="show('suppliers')">Pemasok</button>
+<button class="secondary" onclick="show('calendar')">Kalender</button>
+<button class="secondary" onclick="show('reports')">Laporan</button>
+</nav>
+
+<section id="customers">
+<div class="panel">
+<h2>Tambah Pelanggan</h2>
+<label>Nama pelanggan</label>
+<input id="newName" placeholder="Nama pelanggan">
+<button onclick="addCustomer()">+ Tambah Pelanggan</button>
+</div>
+<div class="panel">
+<h2>Daftar Pelanggan</h2>
+<input id="search" placeholder="Cari nama pelanggan..." oninput="renderCustomers()">
+<div id="customerList"></div>
+</div>
+</section>
+
+<section id="stock" class="hidden">
+<div class="panel">
+<h2>Persediaan Gula</h2>
+<p>Stok sekarang: <b id="stockNumber">0 kg</b></p>
+<label>Jumlah stok masuk (kg)</label>
+<input id="stockIn" type="number" placeholder="Contoh: 500">
+<button onclick="addStock()">Simpan Stok Masuk</button>
+</div>
+</section>
+
+<section id="suppliers" class="hidden">
+<div class="panel">
+<h2>Catatan Pemasok</h2>
+<label>Nama pemasok</label><input id="supplierName" placeholder="Nama pemasok">
+<label>Utang pembelian (Rp)</label><input id="supplierDebt" type="number" placeholder="Nominal">
+<button onclick="addSupplier()">Simpan Utang Pemasok</button>
+<div id="supplierList"></div>
+</div>
+</section>
+
+<section id="calendar" class="hidden">
+<div class="panel">
+<h2>Kalender Pembayaran</h2>
+<input type="month" id="month" onchange="renderCalendar()">
+<div id="calendarList"></div>
+</div>
+</section>
+
+<section id="reports" class="hidden">
+<div class="panel">
+<h2>Laporan Usaha</h2>
+<p>Total piutang: <b id="reportDebt">Rp0</b></p>
+<p>Total pembayaran: <b id="reportPay">Rp0</b></p>
+<p>Total utang pemasok: <b id="reportSupplier">Rp0</b></p>
+<p>Total laba tercatat: <b id="reportProfit">Rp0</b></p>
+<p class="muted">Laba dihitung dari angka laba yang Anda masukkan saat mencatat penjualan.</p>
+</div>
+</section>
+</main>
+
+<script>
+let data=JSON.parse(localStorage.getItem('rajaManis')||'null')||{
+customers:[],payments:[],stock:0,suppliers:[],profit:0
+};
+function save(){localStorage.setItem('rajaManis',JSON.stringify(data));refresh()}
+function money(n){return 'Rp'+Number(n||0).toLocaleString('id-ID')}
+function dateNow(){return new Date().toISOString().slice(0,10)}
+function show(id){
+document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+refresh();
+}
+function addCustomer(){
+let name=document.getElementById('newName').value.trim();
+if(!name)return alert('Isi nama pelanggan');
+data.customers.push({id:Date.now(),name,paid:0,debt:0});
+document.getElementById('newName').value='';
+save();
+}
+function addDebt(id){
+let c=data.customers.find(x=>x.id===id);
+let amount=Number(prompt('Masukkan jumlah tagihan/penjualan (Rp):'));
+if(!amount||amount<1)return;
+let profit=Number(prompt('Masukkan laba dari penjualan ini (Rp), isi 0 jika belum tahu:')||0);
+c.debt+=amount;
+data.profit+=profit;
+save();
+}
+function pay(id){
+let c=data.customers.find(x=>x.id===id);
+let amount=Number(prompt('Masukkan jumlah pembayaran dari '+c.name+' (Rp):'));
+if(!amount||amount<1)return;
+if(amount>c.debt)return alert('Pembayaran melebihi sisa utang!');
+c.debt-=amount;c.paid+=amount;
+data.payments.push({name:c.name,amount,date:dateNow()});
+save();
+}
+function renderCustomers(){
+let q=document.getElementById('search').value.toLowerCase();
+let list=document.getElementById('customerList');
+list.innerHTML='';
+data.customers.filter(c=>c.name.toLowerCase().includes(q)).forEach(c=>{
+let el=document.createElement('div');el.className='item';
+let title=document.createElement('b');title.textContent=c.name;
+let detail=document.createElement('p');detail.textContent='Sisa utang: '+money(c.debt);
+let actions=document.createElement('div');actions.className='actions';
+let bill=document.createElement('button');bill.textContent='+ Tagihan';bill.onclick=()=>addDebt(c.id);
+let payment=document.createElement('button');payment.textContent='Bayar';payment.onclick=()=>pay(c.id);
+let remove=document.createElement('button');remove.textContent='Hapus';remove.className='danger';remove.onclick=()=>{if(confirm('Hapus pelanggan ini?')){data.customers=data.customers.filter(x=>x.id!==c.id);save()}};
+actions.append(bill,payment,remove);el.append(title,detail,actions);list.append(el);
+});
+if(!list.children.length)list.textContent='Belum ada pelanggan.';
+}
+function addStock(){
+let n=Number(document.getElementById('stockIn').value);
+if(n<=0)return alert('Masukkan jumlah kg');
+data.stock+=n;document.getElementById('stockIn').value='';save();
+}
+function addSupplier(){
+let name=document.getElementById('supplierName').value.trim();
+let debt=Number(document.getElementById('supplierDebt').value);
+if(!name||debt<=0)return alert('Lengkapi data pemasok');
+data.suppliers.push({name,debt});
+document.getElementById('supplierName').value='';
+document.getElementById('supplierDebt').value='';
+save();
+}
+function renderSuppliers(){
+let box=document.getElementById('supplierList');box.innerHTML='';
+data.suppliers.forEach((s,i)=>{
+let el=document.createElement('div');el.className='item';
+let t=document.createElement('b');t.textContent=s.name+' — '+money(s.debt);
+let b=document.createElement('button');b.textContent='Bayar utang';b.onclick=()=>{
+let n=Number(prompt('Jumlah pembayaran utang:'));
+if(n>0&&n<=s.debt){s.debt-=n;save()}else if(n>s.debt)alert('Melebihi utang');
+};
+el.append(t,b);box.append(el);
+});
+}
+function renderCalendar(){
+let month=document.getElementById('month').value;
+let box=document.getElementById('calendarList');box.innerHTML='';
+data.payments.filter(p=>p.date.startsWith(month)).forEach(p=>{
+let el=document.createElement('div');el.className='item';
+el.textContent=p.date+' — '+p.name+' — '+money(p.amount);box.append(el);
+});
+if(!box.children.length)box.textContent='Belum ada pembayaran pada bulan ini.';
+}
+function refresh(){
+let total=data.customers.reduce((a,c)=>a+c.debt,0);
+let today=data.payments.filter(p=>p.date===dateNow());
+let paidToday=today.reduce((a,p)=>a+p.amount,0);
+document.getElementById('totalDebt').textContent=money(total);
+document.getElementById('todayPay').textContent=money(paidToday);
+document.getElementById('stockView').textContent=data.stock+' kg';
+document.getElementById('stockNumber').textContent=data.stock+' kg';
+document.getElementById('unpaid').textContent=data.customers.filter(c=>!today.some(p=>p.name===c.name)).length+' orang';
+document.getElementById('reportDebt').textContent=money(total);
+document.getElementById('reportPay').textContent=money(data.payments.reduce((a,p)=>a+p.amount,0));
+document.getElementById('reportSupplier').textContent=money(data.suppliers.reduce((a,s)=>a+s.debt,0));
+document.getElementById('reportProfit').textContent=money(data.profit);
+renderCustomers();renderSuppliers();renderCalendar();
+}
+document.getElementById('month').value=new Date().toISOString().slice(0,7);
+refresh();
+</script>
+</body>
+</html>
